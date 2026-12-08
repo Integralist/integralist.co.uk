@@ -27,6 +27,14 @@ responded in kind by posting nice things to/about me in public work Slack
 channels...
 
 <details class="testimonial">
+	<summary>Senior Software Engineer at Fastly</summary>
+	<p><i>I was writing this logic myself and sure enough you already did it :salute-emoji:</i></p>
+	<p><i>The code for that middleware :chefkiss:</i></p>
+	<p><small>-- Senior Software Engineer at Fastly.</small></p>
+	<p class="review">I really appreciated these comments. It's always nice to hear that something I built has helped someone else out. Those were the days though, back when I actually wrote code (before Agentic Development 😂).</p>
+</details>
+
+<details class="testimonial">
 	<summary>Product Support at BuzzFeed</summary>
 	<p><i>"As smart as developers are, they are not always good at explaining things in a way that makes human sense. not you. you are an exception. you are A+"</i></p>
 	<p><small>-- Product Support at BuzzFeed.</small></p>
