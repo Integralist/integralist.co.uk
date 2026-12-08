@@ -44,8 +44,8 @@ Yes and no.
 
 **Yes**, because Software Engineering is changing from being strictly tactical to
 more strategic (we're all becoming Product engineers), and the reality is this
-is going to have an affect on the job market and we're already seeing large
-sways of redundancies with long term unemployment to follow. That's a real
+is going to have an effect on the job market and we're already seeing large
+swathes of redundancies with long term unemployment to follow. That's a real
 concern, and one I'm genuinely worried about. Hence I'm leaning HARD into AI to
 make sure my processes and workflows are airtight and allow me to stay ahead of
 the curve, and everybody else 🤞🏻😅.
@@ -94,8 +94,10 @@ all of them:
 > [!WARNING]
 > I'm a Go dev. Pi extensions are Typescript. So these extensions are totally vibe coded. Don't judge me.
 
+- [pi-auto-model](https://github.com/Integralist/pi-auto-model)
 - [pi-auto-suggest](https://github.com/Integralist/pi-auto-suggest)
 - [pi-btw](https://github.com/Integralist/pi-btw)
+- [pi-clean-view](https://github.com/Integralist/pi-clean-view)
 - [pi-context-shake](https://github.com/Integralist/pi-context-shake)
 - [pi-event-hooks](https://github.com/Integralist/pi-event-hooks)
 - [pi-prompt-history](https://github.com/Integralist/pi-prompt-history)
@@ -245,7 +247,7 @@ guidance instead of drifting apart.
 
 Claude Code has a nice feature not found in any other harness, which is
 path-scoped rules in `.claude/rules/`. I mimic that feature by having
-`convention-*` skills that describe conventions for different types of files and
+`conventions-*` skills that describe conventions for different types of files and
 then generating the equivalent Claude Code 'Rules' from my canonical skills.
 
 Claude Code also supports an `argument-hint` field in skill frontmatter. If you
@@ -268,7 +270,30 @@ after `/skill:<name>`, hiding it as soon as I type an argument or a space.
 For permissions, `allowed-tools` now permits only strictly read-only commands or
 exact non-destructive calls (no wildcarded dual-purpose entries like
 `git branch:*` or `gh pr:*` that could let mutating flags slip past prompts).
-Commits, pushes, and PR edits stay governed by normal runtime permissions.
+Commits, pushes, and PR edits stay governed by normal runtime permissions. To
+catch regressions before anything ships, `make check-skills` runs a
+zero-dependency linter
+([check-skills.mjs](https://github.com/Integralist/agent-skills/blob/93dac4e9ea6211ef1b7d5f809450866314687b9e/scripts/check-skills.mjs))
+across every skill, checking frontmatter keys, the 500-line body cap, trigger
+descriptions, and any unsafe `allowed-tools` patterns. The repo is also MIT
+licensed now, with `metadata.source` and `metadata.source-status` fields
+pinning adapted skills back to the upstream commits they came from.
+
+Because writing a skill is only half the battle, I also added a feedback loop
+to keep them honest as models improve:
+
+- [**papercut-log**](https://github.com/Integralist/agent-skills/blob/93dac4e9ea6211ef1b7d5f809450866314687b9e/.agents/skills/papercut-log/SKILL.md):
+  When an agent hits a broken CLI flag, silent error, or stale instruction, it
+  appends a one-line summary to `~/.agents/papercuts.jsonl` and carries on with
+  the task. Later, running
+  [durable-rules](https://github.com/Integralist/agent-skills/blob/93dac4e9ea6211ef1b7d5f809450866314687b9e/.agents/skills/durable-rules/SKILL.md)
+  with `--papercuts` groups recurring friction so I can turn it into fixes and
+  regression tests.
+- [**eval**](https://github.com/Integralist/agent-skills/blob/93dac4e9ea6211ef1b7d5f809450866314687b9e/.agents/skills/eval/SKILL.md):
+  Now includes a blind ablation mode (`--ablate`) that runs paired sandboxes
+  with and without a skill (or against an earlier commit) and hands anonymised
+  transcripts to a grader. That tells me whether a skill still beats the bare
+  model or is ready to trim or retire.
 
 Although I typically only really use the Pi harness now, I like to keep my
 agent-skills working across multiple harnesses, and so my repo has a handy
@@ -319,8 +344,10 @@ every session.
   skill).
 - **Simplicity over layers:** I prefer solving problems by removing components
   rather than stacking abstractions or wrapper functions (see my
-  [code-module-design](https://github.com/Integralist/agent-skills/blob/f1830bab6b9cd7ea02e444101f753ebd67c94566/.agents/skills/code-module-design/SKILL.md)
-  skill, which also reviews existing modules with `--review`).
+  [code-module-design](https://github.com/Integralist/agent-skills/blob/93dac4e9ea6211ef1b7d5f809450866314687b9e/.agents/skills/code-module-design/SKILL.md)
+  skill, whose `--review` mode runs an explicit deletion test for pass-through
+  wrappers and inspects owned companion packages read-only across workspace or
+  same-org checkouts instead of treating internal library seams as fixed walls).
 - **Cite actual sources:** Never guess an API signature or config header from
   vague memory. Cite the file and line number
   (`internal/parser/frontmatter.go:42`), or explicitly flag it as an unverified
@@ -462,13 +489,19 @@ GitHub mode:
   relying on a summary of the chat. It sits beside the spec on disk, or becomes
   its own Root Issue Artifact in GitHub mode. If a stable source already does
   the job, I link that instead. This isn't another mandatory planning stage.
-- **to-spec &
-  [spec-delta](https://github.com/Integralist/agent-skills/blob/main/.agents/skills/spec-delta/SKILL.md)**:
+- **to-spec,
+  [spec-delta](https://github.com/Integralist/agent-skills/blob/main/.agents/skills/spec-delta/SKILL.md),
+  &
+  [spec-rewrite](https://github.com/Integralist/agent-skills/blob/93dac4e9ea6211ef1b7d5f809450866314687b9e/.agents/skills/spec-rewrite/SKILL.md)**:
   to-spec writes spec.md with user stories, Gherkin acceptance criteria,
   and testing seams. Current truth lives in `docs/specs/<capability>.feature`
   and is validated in CI; whenever a change alters existing behaviour,
   to-spec and spec-delta record a "Behavioural Delta" against the pinned
-  baseline so the project keeps the history while the living spec moves on.
+  baseline (requiring spec validation before committing) so the project keeps
+  the history while the living spec moves on. When existing Gherkin gets
+  cryptic, spec-rewrite runs a bounded loop with a blank-slate newcomer
+  subagent (withholding code diffs and implementation notes) to tighten wording
+  while keeping bound Godog or acceptance step definitions aligned.
 - **to-plan**: Breaks the specification (or a session's discussion when a spec
   isn't needed) into vertical implementation slices (plan.md) with `Blocked by`
   dependencies, exact `Consumes`/`Produces` interface signatures, verifiable
@@ -519,12 +552,13 @@ depends on chat history.
 
 The value isn't handing decisions to a cheaper model. It's avoiding the manual
 skill-to-skill handoffs while keeping verification and acceptance with the
-coordinator. ~~I do give up some of the minute-by-minute control~~I have a verification agent run to validate the code against my `convention-*` standards so I don't have to hand-hold every line of code; but occasionally when I'm
-working manually I like to course-correct code to match my conventions or
-preferences depending on what I'm working on. In practice, those tend to be small syntax or style adjustments,
-not problems with the code or the planned approach. So I can let the task loop
-run, review the final code and complete commit list, suggest any small edits,
-then decide whether to push or open a PR. That makes the overall flow faster
+coordinator. A verification agent checks the output against my `conventions-*`
+standards so I don't have to hand-hold every line of code, though when I'm
+working manually I still like to tweak small things to match my preferences. In
+practice, those are minor syntax or style adjustments rather than flaws in the
+code or the planned approach. Letting the task loop finish, reviewing the final
+diff and commit list, and nudging any small edits before deciding whether to
+push or open a PR makes the whole flow much faster
 for me.
 
 By default it confirms the setup and asks when design questions come up (and
@@ -614,12 +648,19 @@ With tasks compiled, execution becomes fast and predictable.
   test suite, and offers one commit at the end.
 - **`conventions-*` & go-testing**: Enforces strict language conventions
   ([conventions-go](https://github.com/Integralist/agent-skills/blob/main/.agents/skills/conventions-go/SKILL.md),
+  [conventions-make](https://github.com/Integralist/agent-skills/blob/93dac4e9ea6211ef1b7d5f809450866314687b9e/.agents/skills/conventions-make/SKILL.md),
   [conventions-python](https://github.com/Integralist/agent-skills/blob/main/.agents/skills/conventions-python/SKILL.md),
   [conventions-sql](https://github.com/Integralist/agent-skills/blob/main/.agents/skills/conventions-sql/SKILL.md),
   and others) and testing discipline (table-driven tests, `t.Context()`, bounded
   waits, public API testing, [godog](https://github.com/cucumber/godog) Gherkin
-  acceptance test wiring, and zero unkeyed struct literals).
-- [**`unslop`**](https://github.com/Integralist/agent-skills/blob/main/.agents/skills/unslop/SKILL.md):
+  acceptance test wiring, and zero unkeyed struct literals). `conventions-make`
+  standardises Makefiles around noun-first targets (`go-*`, `ci-*`, `tools-*`),
+  `checkmake` linting, and pinned tool versions, while `conventions-go` and
+  `conventions-python` require inline "why-comments" on non-obvious invariants
+  (such as shallow copies before mutation or ordering constraints) so future
+  edits don't strip them out. During builds, `BUILD-ITEM.md` now runs repo
+  format and lint targets alongside tests.
+- [**unslop**](https://github.com/Integralist/agent-skills/blob/main/.agents/skills/unslop/SKILL.md):
   Auto-triggers when prose sounds stiff or robotic, stripping AI tells,
   puffery, and machine cadence (without banning literal technical terms) to
   restore an authentic human voice.
@@ -642,7 +683,11 @@ critically evaluating the feedback agents give you.
   and rollout, maintainability and conventions, plus spec and plan adherence).
   On behavioural changes (skipping pure docs or formatting diffs), it also
   launches `is-it-safe` as a separate read-only adversarial safety reviewer,
-  preferably on a different frontier model on the same provider. Parallel
+  preferably on a different frontier model on the same provider. Whenever a diff
+  adds or edits `.feature` files or Gherkin acceptance criteria, it spawns a
+  separate blank-slate newcomer spec reviewer too (given only the changed
+  Gherkin and glossary, no code diffs) and hands approved clarity fixes to
+  spec-rewrite. Parallel
   read-only verifier subagents then challenge every finding and drop anything
   they can't prove. Every reviewer and verifier runs on the session model or
   better, because a missed defect costs more than the tokens.
@@ -669,14 +714,15 @@ critically evaluating the feedback agents give you.
 
   ![Pi Council running multi-provider code review subagents](/assets/img/pi-council.png)
 
-- [**is-it-safe**](https://github.com/Integralist/agent-skills/blob/main/.agents/skills/is-it-safe/SKILL.md):
-  Rather than general reviews or speculative risk matrices, this runs an
-  adversarial impact analysis answering one question: what is the worst credible
-  outcome if this exact diff is merged? It uses an independent max-effort subagent
-  pass to trace a concrete failure path (trigger, changed behaviour, blast radius)
-  and test safeguards before returning a clear verdict (🟢 `PROCEED`, 🟡 `HOLD`,
-  🔴 `STOP`). It catches nasty blast-radius surprises so changes ship safely
-  without relying solely on green tests.
+- [**is-it-safe**](https://github.com/Integralist/agent-skills/blob/93dac4e9ea6211ef1b7d5f809450866314687b9e/.agents/skills/is-it-safe/SKILL.md):
+  Rather than a full code review, this runs a merge-and-deploy risk check
+  tracing up to five independent material risks across four lenses (runtime and
+  data, deploy and rollout, specs/tests/CI, and scope/trust boundaries). It
+  tests each candidate path (trigger, changed behaviour, blast radius, and
+  safeguards), audits changed Gherkin specs with spec-rewrite, and gates `HOLD`
+  verdicts on activation and practicality before returning a clear verdict
+  (🟢 `PROCEED`, 🟡 `HOLD`, 🔴 `STOP`). It catches nasty blast-radius surprises
+  so changes ship safely without relying solely on green tests.
 
 - [**explain-code**](https://github.com/Integralist/agent-skills/blob/main/.agents/skills/explain-code/SKILL.md):
   Not every question about a PR or diff is a request for a review. Sometimes I
@@ -686,14 +732,27 @@ critically evaluating the feedback agents give you.
   structure as pr-open, it links defined systems and terms straight to their
   GLOSSARY.md headings (written in voice-product prose via domain-modeling) or
   opens with plain-words glosses, walking newcomers through one concrete
-  `Problem` / `Solution` example with a small Mermaid diagram when there’s a
-  useful flow to show and
-  references to the sources. It explains behaviour and purpose rather than
-  hunting for defects or judging whether a change should merge. For a PR, it can
-  also draft a clarification comment for the author, but posting needs separate
-  approval (see also my
+  `Problem` / `Solution` example with Mermaid diagram source in a fenced block
+  (never ASCII art) when there’s a useful flow to show and references to the
+  sources. It explains behaviour and purpose rather than hunting for defects or
+  judging whether a change should merge. For a PR, it can also propose a
+  rewritten PR description or draft a clarification comment for the author,
+  though posting needs separate approval (see also my
   [wait-what](https://github.com/Integralist/agent-skills/blob/main/.agents/skills/wait-what/SKILL.md)
   skill).
+
+### 🧭 Choosing the Right Analysis Skill
+
+Different engineering problems call for different analytical lenses:
+
+| Skill            | Use when                                                                                   | Primary output                                               |
+| ---------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| **perspectives** | Brainstorming or running a "what are we missing?" pass                                     | Multi-perspective analysis                                   |
+| **decide**       | Choosing between consequential engineering options                                         | Durable decision memo / ADR                                  |
+| **precedent**    | Ensuring new code matches existing codebase conventions                                    | Divergence report citing peer patterns                       |
+| **code-review**  | Code or diff exists and defects must be identified                                         | Verified findings across subagents                           |
+| **council**      | A code change needs an independent second opinion across Copilot, Vertex, and Bedrock      | Verified cross-provider agreements and disagreements         |
+| **is-it-safe**   | Assessing the worst credible failure mode and blast radius before merge                    | Adversarial impact report with a PROCEED/HOLD/STOP verdict   |
 
 ## 🚢 Phase 5: Shipping Without the Drama
 
@@ -717,23 +776,34 @@ When the code is tested and clean, shipping is a deterministic, mechanical step.
   `Notes` bullets, and dense inventories or checklists tucked into collapsed
   `<details>` blocks via a shared PR-DESCRIPTION.md contract. For non-draft PRs,
   it hands control straight back after sharing the URL and kicks off a read-only
-  background pr-monitor subagent to watch CI and bots (pass `--monitor-auto` to
-  fix arriving issues automatically).
+  background pr-monitor subagent to watch CI (including check-run annotations)
+  and bots (pass `--monitor-fix-and-push` to authorise follow-up commits,
+  pushes, and review updates automatically).
 - [**stacked-prs**](https://github.com/Integralist/agent-skills/blob/main/.agents/skills/stacked-prs/SKILL.md):
   Coordinates dependent PR chains with the official `gh stack` CLI extension,
   opening each layer ready for review (`--auto --open`) with the same shared PR
   description rules.
 - [**pr-monitor**](https://github.com/Integralist/agent-skills/blob/main/.agents/skills/pr-monitor/SKILL.md):
-  Checks a PR for CI failures and review feedback (waiting first if checks or
-  review bots are still in flight), verifies every claim against the code
-  instead of blindly obeying bots, and summarises the proposed fixes for
-  approval before touching anything (or runs hands-off with `--auto`). Rather
-  than force-pushing and breaking review anchors, it pushes new follow-up
-  commits, replies directly inside inline threads, and marks addressed threads
-  resolved. When feedback has no inline thread, it posts a fresh `@mention`
-  comment so reviewers or bots actually get notified (editing a comment doesn't
-  notify anyone on GitHub), while appending each round's changes to one
-  consolidated amendment log comment so the PR stays easy to scan. After
+  Checks a PR for CI failures, check-run annotations on PR-changed files, and
+  review feedback (waiting first if checks or review bots are still in flight),
+  verifies every claim against the code instead of blindly obeying bots, and
+  summarises the proposed fixes for approval before touching anything. Rather
+  than one vague auto flag, follow-up writes are explicit: `--fix-local`
+  applies verified fixes in a clean worktree at the PR head commit without
+  committing or pushing, while `--fix-and-push` commits, pushes, replies,
+  resolves threads, updates the amendment log, and monitors the re-run.
+
+  Rather than force-pushing and breaking review anchors, it pushes new
+  follow-up commits, replies directly inside inline threads, and marks addressed
+  threads resolved. When feedback has no inline thread, it posts a fresh
+  `@mention` comment so reviewers or bots actually get notified (editing a
+  comment doesn't notify anyone on GitHub), while appending each round's changes
+  to one consolidated amendment log comment so the PR stays easy to scan.
+
+  Snapshots and CI/bot polling run inside a read-only
+  [pr-state.mjs](https://github.com/Integralist/agent-skills/blob/93dac4e9ea6211ef1b7d5f809450866314687b9e/.agents/skills/pr-monitor/scripts/pr-state.mjs)
+  helper (polling every 30 seconds in Node rather than burning LLM turns),
+  ignoring bot "working..." placeholders and catching edited comments. After
   pushing, it watches the next CI run plus a post-CI window for slow review
   bots (2 minutes of quiet time, or up to 10 minutes while a bot is still
   pending, overridable via `--post-ci-wait`), and can spot when a bot hits an
@@ -753,19 +823,6 @@ When the code is tested and clean, shipping is a deterministic, mechanical step.
 - [**bcp**](https://github.com/Integralist/agent-skills/blob/main/.agents/skills/bcp/SKILL.md):
   Thin coordinator that runs `branch`, `commit`, and `pr-open` (or hands off to
   `stacked-prs` when `gh stack view` finds an active stack) in one command.
-
-### 🧭 Choosing the Right Analysis Skill
-
-Different engineering problems call for different analytical lenses:
-
-| Skill            | Use when                                                                                   | Primary output                                               |
-| ---------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
-| **perspectives** | Brainstorming or running a "what are we missing?" pass                                     | Multi-perspective analysis                                   |
-| **decide**       | Choosing between consequential engineering options                                         | Durable decision memo / ADR                                  |
-| **precedent**    | Ensuring new code matches existing codebase conventions                                    | Divergence report citing peer patterns                       |
-| **code-review**  | Code or diff exists and defects must be identified                                         | Verified findings across subagents                           |
-| **council**      | A code change needs an independent second opinion across Copilot, Vertex, and Bedrock      | Verified cross-provider agreements and disagreements         |
-| **is-it-safe**   | Assessing the worst credible failure mode and blast radius before merge                    | Adversarial impact report with a PROCEED/HOLD/STOP verdict   |
 
 ## 🏢 Team Adoption: When Others Vendor Your Workflows
 
@@ -912,9 +969,9 @@ We can iterate through three or four review rounds locally in minutes, without
 pushing a single commit upstream. And when everything finally looks right, `crit push` can sync those local comments straight up to the GitHub PR review if
 needed. It keeps the human firmly in the driving seat without breaking the flow.
 
-That said, I actually prefer a terminal experience over a browser UI, so
-nowadays I tend to use [Hunk](https://www.hunk.dev/) instead. It gives me that
-same local review loop without ever leaving my terminal window.
+I prefer a terminal experience over a browser UI though, so nowadays I tend to
+use [Hunk](https://www.hunk.dev/) instead. It gives me that same local review
+loop without ever leaving my terminal window.
 
 ![Hunk](/assets/img/hunk.jpg)
 
@@ -932,9 +989,9 @@ When the agent reviews a changeset, it batch-applies inline notes, scrolls the
 TUI to the first stop, and highlights the exact character span I should look at.
 I can step through findings by replying `next` or `prev` in chat, or press `c`
 in Hunk to leave my own inline notes. Running `/hunk --comments` tells the agent
-to read my threads, make any approved code edits, reply directly under each
-note, and refresh the view in place (or `--address` to tackle everything at
-once). When I'm done, `/hunk --done` clears the session notes, prunes any
+to read my threads, answer questions, and propose diffs for any requested edits
+without touching repository files until I approve (passing `--address`
+authorises applying them, replying, and refreshing the view). When I'm done, `/hunk --done` clears the session notes, prunes any
 orphaned patch files, and restores the working-tree diff.
 
 ## 🧑‍🏫 Teaching with Slides (Beyond Code)
@@ -1064,23 +1121,22 @@ enforce strict financial and token discipline:
   review, root-cause diagnosis, architecture, and grilling) stays on the session
   model or better.
 
-- **[pi-subagents](https://github.com/Integralist/pi-subagents)**: An
-  extension I built to run isolated subagents in the same process. Each subagent
-  gets its own context window and tool allowlist, so a deep investigation costs
-  the main session a single summary line instead of ten thousand tokens.
+- **[pi-subagents](https://github.com/Integralist/pi-subagents)**: Runs
+  isolated subagents in the same process. Each subagent gets its own context
+  window and tool allowlist, so a deep investigation costs the main session a
+  single summary line instead of ten thousand tokens.
 
 - **[pi-context-shake](https://github.com/Integralist/pi-context-shake)**:
-  An extension I built (inspired by omp's `/shake`) that shakes bloated content (massive
-  tool output, images, verbose thinking) out of session history in place. It
-  atomically rewrites the session's `.jsonl` file and uses a context hook to
-  keep the live LLM payload trimmed, saving tokens and stopping annoying
-  compaction loops without losing the running session.
+  Inspired by omp's `/shake`, this shakes bloated content (massive tool output,
+  images, verbose thinking) out of session history in place. It atomically
+  rewrites the session's `.jsonl` file and uses a context hook to keep the live
+  LLM payload trimmed, saving tokens and stopping annoying compaction loops
+  without losing the running session.
 
-- **[pi-auto-model](https://github.com/Integralist/pi-auto-model)**: An
-  extension I built that routes each task tier to a configured model and reasoning
-  effort, using task metadata where available and a classifier otherwise. This
-  lets me use cheaper models and lower effort for simpler tasks, rather than
-  spending frontier-model prices on everything.
+- **[pi-auto-model](https://github.com/Integralist/pi-auto-model)**: Routes each
+  task tier to a configured model and reasoning effort, using task metadata
+  where available and a classifier otherwise. Simpler tasks drop down to cheaper
+  models and lower effort instead of burning frontier pricing on everything.
 
 - **Pi transcript notices**: Enabling `cacheMisses`, `cacheWarming`,
   `compactionCosts`, and `reasoningDrops` under `notices` in
@@ -1088,24 +1144,30 @@ enforce strict financial and token discipline:
   reasoning inline in the transcript as they happen.
 
 - **[llm-stats](https://github.com/Integralist/agent-skills/blob/main/.agents/skills/llm-stats/SKILL.md)**:
-  A skill I built to evaluate which models and effort tiers give the best price-to-performance
-  trade-off. It pulls Artificial Analysis benchmarks and plots model
-  intelligence against task cost across effort levels:
+  Evaluates which models and effort tiers give the best price-to-performance
+  trade-off by pulling Artificial Analysis benchmarks and plotting intelligence
+  against task cost across effort levels:
 
   ![Artificial Analysis intelligence index vs average cost per task](/assets/img/llm-stats.png)
 
 - **[model-stats](https://github.com/Integralist/agent-skills/blob/main/.agents/skills/model-stats/SKILL.md)**:
-  A skill I built that parses local logs across every harness I use (Claude Code, Pi,
-  Codex, OpenCode, Gemini CLI, Copilot CLI) and renders an interactive HTML
-  dashboard showing token consumption, spending, and reasoning effort by
-  provider, model, and project. When a harness doesn't log costs directly, it
-  estimates them using LiteLLM pricing data:
+  Parses local logs across every harness I use (Claude Code, Pi, Codex,
+  OpenCode, Gemini CLI, Copilot CLI) and renders an interactive HTML dashboard
+  showing token consumption, spending, and reasoning effort by provider, model,
+  and project. When a harness doesn't log costs directly, it estimates them using
+  LiteLLM pricing data:
 
   ![AI model usage dashboard generated by model-stats](/assets/img/model-stats.png)
 
+- **[skill-costs.mjs](https://github.com/Integralist/agent-skills/blob/93dac4e9ea6211ef1b7d5f809450866314687b9e/.claude/scripts/skill-costs.mjs)**:
+  Hooks into Claude Code's session-end logger to record per-skill invocation
+  counts and cost deltas in `~/.claude/skill-costs.jsonl`, making it easy to
+  see which skills actually earn their keep and which model-invocable skills sit
+  unused.
+
 - [**caveman**](https://github.com/Integralist/agent-skills/blob/6c2e03762eb5b759406b6e19f9cb0f188ee33852/archive/skills/caveman/SKILL.md) (archived):
-  A skill I built for an ultra-compressed communication mode (~75% token reduction) for rapid
-  back-and-forth debugging when full conversational prose is just in the way.
+  An ultra-compressed communication mode (~75% token reduction) for rapid
+  back-and-forth debugging when full conversational prose just gets in the way.
 
 I also track daily spend directly in my terminal with an [`aicosts`](https://github.com/Integralist/dotfiles/blob/a9ed55a106889b1c53120baace8049181093c82f/.config/zsh/functions.zsh#L640-L645) script I wrote, giving me a quick breakdown of where tokens (and dollars) are actually going across models:
 
