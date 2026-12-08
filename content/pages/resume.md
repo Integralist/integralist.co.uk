@@ -304,6 +304,16 @@ channels...
 	<p class="review">I really appreciated these comments. It's always nice to hear that something I built has helped someone else out. Those were the days though, back when I actually wrote code (before Agentic Development 😂).</p>
 </details>
 
+<details class="testimonial">
+	<summary>Senior Software Engineer at Fastly</summary>
+	<p><i>ah goodness, I miss you on the team every single day 🤣</i></p>
+	<p><small>-- Senior Software Engineer at Fastly.</small></p>
+	<p class="review">This was lovely to hear. I always try to make time
+	for reviews and support my teammates when they're stuck, so they can
+	get on with the work they need to do. It's nice to know that effort
+	was appreciated (and missed!).</p>
+</details>
+
 <hr>
 
 ## 💡 Summary
