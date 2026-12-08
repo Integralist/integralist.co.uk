@@ -671,7 +671,7 @@ With tasks compiled, execution becomes fast and predictable.
   Audits newly written code against existing conventions in the codebase, flagging
   any inconsistencies in naming, error handling, or API signatures.
 
-## 🧐 Phase 4: Sceptical Review (Don't Be a Pushover)
+## 🧐 Phase 4: Sceptical Review
 
 Reviewing code with AI works both ways: having agents review code, and
 critically evaluating the feedback agents give you.
@@ -745,14 +745,14 @@ critically evaluating the feedback agents give you.
 
 Different engineering problems call for different analytical lenses:
 
-| Skill            | Use when                                                                                   | Primary output                                               |
-| ---------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
-| **perspectives** | Brainstorming or running a "what are we missing?" pass                                     | Multi-perspective analysis                                   |
-| **decide**       | Choosing between consequential engineering options                                         | Durable decision memo / ADR                                  |
-| **precedent**    | Ensuring new code matches existing codebase conventions                                    | Divergence report citing peer patterns                       |
-| **code-review**  | Code or diff exists and defects must be identified                                         | Verified findings across subagents                           |
-| **council**      | A code change needs an independent second opinion across Copilot, Vertex, and Bedrock      | Verified cross-provider agreements and disagreements         |
-| **is-it-safe**   | Assessing the worst credible failure mode and blast radius before merge                    | Adversarial impact report with a PROCEED/HOLD/STOP verdict   |
+| Skill            | Use when                                                                              | Primary output                                             |
+| ---------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| **perspectives** | Brainstorming or running a "what are we missing?" pass                                | Multi-perspective analysis                                 |
+| **decide**       | Choosing between consequential engineering options                                    | Durable decision memo / ADR                                |
+| **precedent**    | Ensuring new code matches existing codebase conventions                               | Divergence report citing peer patterns                     |
+| **code-review**  | Code or diff exists and defects must be identified                                    | Verified findings across subagents                         |
+| **council**      | A code change needs an independent second opinion across Copilot, Vertex, and Bedrock | Verified cross-provider agreements and disagreements       |
+| **is-it-safe**   | Assessing the worst credible failure mode and blast radius before merge               | Adversarial impact report with a PROCEED/HOLD/STOP verdict |
 
 ## 🚢 Phase 5: Shipping Without the Drama
 
@@ -763,12 +763,15 @@ When the code is tested and clean, shipping is a deterministic, mechanical step.
   so the main checkout stays clean on its default branch. This is now the
   default starting point for planning and execution skills when you start on
   `main` or `master`.
+
 - [**branch**](https://github.com/Integralist/agent-skills/blob/main/.agents/skills/branch/SKILL.md):
   Cuts a feature branch in place when you want to keep working in the current
   checkout, and cleans up merged branches with `--cleanup`.
+
 - [**commit**](https://github.com/Integralist/agent-skills/blob/main/.agents/skills/commit/SKILL.md):
   Stages and groups files sensibly, enforcing titles that explain why the change
   matters rather than listing raw mechanical steps.
+
 - [**pr-open**](https://github.com/Integralist/agent-skills/blob/main/.agents/skills/pr-open/SKILL.md):
   Generates a ready-for-review pull request (use `--draft` for a draft) with a
   newcomer-friendly `Problem` and `Solution`, linking defined terms to
@@ -779,10 +782,12 @@ When the code is tested and clean, shipping is a deterministic, mechanical step.
   background pr-monitor subagent to watch CI (including check-run annotations)
   and bots (pass `--monitor-fix-and-push` to authorise follow-up commits,
   pushes, and review updates automatically).
+
 - [**stacked-prs**](https://github.com/Integralist/agent-skills/blob/main/.agents/skills/stacked-prs/SKILL.md):
   Coordinates dependent PR chains with the official `gh stack` CLI extension,
   opening each layer ready for review (`--auto --open`) with the same shared PR
   description rules.
+
 - [**pr-monitor**](https://github.com/Integralist/agent-skills/blob/main/.agents/skills/pr-monitor/SKILL.md):
   Checks a PR for CI failures, check-run annotations on PR-changed files, and
   review feedback (waiting first if checks or review bots are still in flight),
@@ -813,6 +818,7 @@ When the code is tested and clean, shipping is a deterministic, mechanical step.
   single-pass watches run in a read-only background subagent so you get control
   back immediately (even if your local checkout moves to another branch), while
   `--loop` watches inline.
+
 - [**pr-merge**](https://github.com/Integralist/agent-skills/blob/main/.agents/skills/pr-merge/SKILL.md)
   &
   [**worktree-cleanup**](https://github.com/Integralist/agent-skills/blob/main/.agents/skills/worktree-cleanup/SKILL.md):
@@ -820,6 +826,7 @@ When the code is tested and clean, shipping is a deterministic, mechanical step.
   to `--squash` when permitted, overridable via `--strategy`, or hands-off with
   `--auto`), then runs worktree-cleanup (or `branch --cleanup`) to remove the
   merged worktree or branch, prune remotes, and rebase the base branch.
+
 - [**bcp**](https://github.com/Integralist/agent-skills/blob/main/.agents/skills/bcp/SKILL.md):
   Thin coordinator that runs `branch`, `commit`, and `pr-open` (or hands off to
   `stacked-prs` when `gh stack view` finds an active stack) in one command.
@@ -994,7 +1001,7 @@ without touching repository files until I approve (passing `--address`
 authorises applying them, replying, and refreshing the view). When I'm done, `/hunk --done` clears the session notes, prunes any
 orphaned patch files, and restores the working-tree diff.
 
-## 🧑‍🏫 Teaching with Slides (Beyond Code)
+## 🧑‍🏫 Teaching with Slides
 
 Engineering isn't just churning out code. A good chunk of the job is explaining
 complex systems to peers, onboarding team members, or helping someone grasp an
@@ -1015,7 +1022,7 @@ style for colleagues).
 
 ![Teach with Slides](/assets/img/teach-with-slides.png)
 
-## 💬 Prepping Retros and 1:1s (Recency Bias Sucks)
+## 💬 Prepping Retros and 1:1s
 
 Another awkward part of engineering is preparing for team retrospectives and
 one-to-ones. Most of us rely on whatever annoyed us over the last forty-eight
@@ -1058,7 +1065,7 @@ servers to bridge the gap between local code and the tools I use every day:
 > CLI templates (`.claude.json.tmpl`, `.copilot/mcp-config.json.tmpl`), ensuring
 > no secrets ever leak into version control.
 
-## 🕵️ Debugging Harnesses (What's on the Wire?)
+## 🕵️ Debugging Harnesses
 
 When you're writing custom extensions, designing skills, or debugging an agent
 that has gone off the rails, you quickly run into a brick wall: CLI harnesses
