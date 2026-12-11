@@ -303,6 +303,29 @@ to inject 1Password secrets for API keys and MCP configs at install time. If
 1Password isn't signed in, it quietly skips those injections instead of blowing
 up.
 
+## 🌐 MCP & Wiring Up Context
+
+Agents are only as useful as the context you feed them. I use a handful of MCP
+servers to bridge the gap between local code and the tools I use every day:
+
+- **Google Workspace MCP**: Bundled locally in `mcp/google-workspace/` (an
+  unmodified build of upstream `gemini-cli-extensions/workspace`). Gives the
+  agent secure access to Calendar, Drive, Docs, Sheets, and Gmail via local
+  OAuth.
+- **Atlassian MCP**: Connects to Jira and Confluence using the modern MCP
+  Streamable HTTP transport via `mcp-remote` with `--transport http-only`.
+- **Language Servers (`gopls`)**: Supplies real-time compiler diagnostics and
+  symbol definitions directly to the agent.
+- **Context7**: Live documentation indexing and retrieval for up-to-date
+  third-party libraries.
+- **Slack MCP**: Searches public channels, team channels, and DMs to retrieve
+  conversations, decisions, and recurring friction for talking-points.
+
+> [!NOTE]
+> All sensitive endpoints and API keys are injected dynamically via 1Password
+> CLI templates (`.claude.json.tmpl`, `.copilot/mcp-config.json.tmpl`), ensuring
+> no secrets ever leak into version control.
+
 ## 📜 Ground Rules (Stop the Fluff)
 
 Left to their own devices, agents default to people-pleasing. They apologise
@@ -683,11 +706,15 @@ critically evaluating the feedback agents give you.
   and rollout, maintainability and conventions, plus spec and plan adherence).
   On behavioural changes (skipping pure docs or formatting diffs), it also
   launches `is-it-safe` as a separate read-only adversarial safety reviewer,
-  preferably on a different frontier model on the same provider. Whenever a diff
-  adds or edits `.feature` files or Gherkin acceptance criteria, it spawns a
-  separate blank-slate newcomer spec reviewer too (given only the changed
-  Gherkin and glossary, no code diffs) and hands approved clarity fixes to
-  spec-rewrite. Parallel
+  preferably on a different frontier model on the same provider. When a diff
+  adds or reshapes modules, interfaces, seams, wrappers, or structural tests,
+  it spins up a dedicated read-only module-design reviewer too, loading
+  code-module-design to run the deletion test on pass-through wrappers and
+  requiring demonstrated cost before any finding survives verification.
+  Whenever a diff adds or edits `.feature` files or Gherkin acceptance criteria,
+  it spawns a separate blank-slate newcomer spec reviewer too (given only the
+  changed Gherkin and glossary, no code diffs) and hands approved clarity fixes
+  to spec-rewrite. Parallel
   read-only verifier subagents then challenge every finding and drop anything
   they can't prove. Every reviewer and verifier runs on the session model or
   better, because a missed defect costs more than the tokens.
@@ -732,9 +759,16 @@ critically evaluating the feedback agents give you.
   structure as pr-open, it links defined systems and terms straight to their
   GLOSSARY.md headings (written in voice-product prose via domain-modeling) or
   opens with plain-words glosses, walking newcomers through one concrete
-  `Problem` / `Solution` example with Mermaid diagram source in a fenced block
-  (never ASCII art) when there’s a useful flow to show and references to the
-  sources. It explains behaviour and purpose rather than hunting for defects or
+  `Problem` / `Solution` example with a diagram when there's a useful flow to
+  show and references to the sources. Because terminals that auto-render
+  `mermaid` fences hide the raw code,
+  [conventions-mermaid](https://github.com/Integralist/agent-skills/blob/80be69967bdfadfde3dc46b19cfad32367bb1f41/.agents/skills/conventions-mermaid/SKILL.md)
+  defines a shared "Show in chat" rule used across explain-code, summarize,
+  show-me, code-graph, and code-module-design: output the Mermaid source
+  inside a fenced `text` block so it stays copyable, followed by a clickable
+  `mermaid.live` link built with
+  [mermaid_live_url.py](https://github.com/Integralist/agent-skills/blob/80be69967bdfadfde3dc46b19cfad32367bb1f41/.agents/skills/conventions-mermaid/scripts/mermaid_live_url.py).
+  It explains behaviour and purpose rather than hunting for defects or
   judging whether a change should merge. For a PR, it can also propose a
   rewritten PR description or draft a clarification comment for the author,
   though posting needs separate approval (see also my
@@ -830,6 +864,233 @@ When the code is tested and clean, shipping is a deterministic, mechanical step.
 - [**bcp**](https://github.com/Integralist/agent-skills/blob/main/.agents/skills/bcp/SKILL.md):
   Thin coordinator that runs `branch`, `commit`, and `pr-open` (or hands off to
   `stacked-prs` when `gh stack view` finds an active stack) in one command.
+
+## 🖥️ Running the Workspace with Herdr
+
+All of those CLI harnesses still need somewhere sensible to live on screen.
+Lately I've been using the Herdr desktop app as my workspace (installed from
+my `Brewfile` and wired into `make setup_herdr` during new-Mac bootstrap),
+which also gives agents a clean way to drive windows without guessing tmux
+incantations.
+
+My [herdr-control](https://github.com/Integralist/agent-skills/blob/843a97fcb2ccb23638bdb85ffa659b479235f8fa/.agents/skills/herdr-control/SKILL.md)
+skill lets an agent open spaces, tabs, and splits with `herdr-app do` while
+routing background commands to `hc`. To keep the skill tiny (37 lines), it
+defers exact flags to `herdr-app --skill` rather than copying a manual into the
+prompt, checks real pane IDs via `herdr-app ls` first, and asks before closing
+anything since closing a pane kills the terminal inside it.
+
+Running custom Pi keybindings inside another app always surfaces small
+clashes, and `.config/herdr-app/keys.json` is a good example. Global
+`Cmd+Shift+L` switches Herdr layouts, which would swallow pi-stash's prompt
+picker. Adding `"cmd-shift-l": "terminal"` under the `"terminal"` scope in
+[keys.json](https://github.com/Integralist/dotfiles/blob/e7a53d642bc3ea56e9bcda5e8afeae33df83fe8a/.config/herdr-app/keys.json)
+passes the shortcut straight through to Pi whenever a terminal pane has focus.
+
+Herdr's extension model also lets me keep daily AI spend visible without
+opening another tab. A custom `main-aicosts` layout docks a fixed 32px bottom
+strip running a reusable
+[shell-pane](https://github.com/Integralist/dotfiles/blob/e7a53d642bc3ea56e9bcda5e8afeae33df83fe8a/.config/herdr-app/mods/shell-pane/main.js)
+mod: today's model spend (`aicosts --compact`) on the left, and month-to-date
+quota usage (`au --compact`, refreshed every 10 minutes) on the right.
+
+## 🔍 Tight Feedback Loops with Crit and Hunk
+
+One of the biggest friction points with AI workflows is the review loop.
+Normally, you're either squinting at terminal diffs trying to explain in chat
+which line needs changing, or you're pushing half-baked branches up to GitHub
+just to use their pull request UI. Both options are clunky. Terminal diffs are
+annoying to comment on with precision, and pushing to GitHub drags remote
+latency and premature commits into what should be a fast local experiment.
+
+This is where [Crit](https://github.com/tomasz-tomczyk/crit) fits in. Crit is a
+lightweight, local review tool that runs in your browser. When an agent finishes
+drafting a plan, generating a spec, or writing a chunk of code, I run `crit` (or
+the agent triggers it via my `crit` skill). It opens an interactive review UI in
+the browser where I can see the full diff, highlight specific lines, leave
+inline comments, file-level notes, or general feedback, just like a GitHub PR
+review, but completely local.
+
+```bash
+crit                           # branch diff against main
+crit <plan-file>               # review an implementation plan or spec
+crit --pr <num|url>            # fetch and review a GitHub PR locally
+```
+
+The real beauty is how it closes the loop with the agent. Crit stores review
+feedback in a structured local JSON file. The agent reads that file, finds any
+unresolved comments, fixes the code or plan, and replies directly to each
+comment with what it changed. Once the edits are done, the agent re-runs `crit`
+to trigger the next review round.
+
+We can iterate through three or four review rounds locally in minutes, without
+pushing a single commit upstream. And when everything finally looks right, `crit push` can sync those local comments straight up to the GitHub PR review if
+needed. It keeps the human firmly in the driving seat without breaking the flow.
+
+I prefer a terminal experience over a browser UI though, so nowadays I tend to
+use [Hunk](https://www.hunk.dev/) instead. It gives me that same local review
+loop without ever leaving my terminal window.
+
+![Hunk](/assets/img/hunk.jpg)
+
+To wire it into my agent workflow, I built a
+[hunk](https://github.com/Integralist/agent-skills/blob/main/.agents/skills/hunk/SKILL.md)
+skill that drives a live
+`hunk diff` TUI session through `hunk session` CLI commands. I keep ownership of
+the interactive terminal window while the agent reloads it onto whatever I'm
+reviewing: uncommitted or staged changes, a branch diff, a specific commit, or a
+remote GitHub PR (for cross-repo PRs, it drops the unified diff into
+`.git/hunk-review-$SESSION_ID.patch` so concurrent sessions don't clobber each
+other and the working tree stays clean).
+
+When the agent reviews a changeset, it batch-applies inline notes, scrolls the
+TUI to the first stop, and highlights the exact character span I should look at.
+I can step through findings by replying `next` or `prev` in chat, or press `c`
+in Hunk to leave my own inline notes. Running `/hunk --comments` tells the agent
+to read my threads, answer questions, and propose diffs for any requested edits
+without touching repository files until I approve (passing `--address`
+authorises applying them, replying, and refreshing the view). When I'm done, `/hunk --done` clears the session notes, prunes any
+orphaned patch files, and restores the working-tree diff. I also set
+`hideReviewedFiles = true` in my
+[Hunk config](https://github.com/Integralist/dotfiles/blob/68f524be3b6d121096148e51b8c059432dc18261/.config/hunk/config.toml)
+so multi-round reviews only show what still needs attention.
+
+## 🕵️ Debugging Harnesses
+
+When you're writing custom extensions, designing skills, or debugging an agent
+that has gone off the rails, you quickly run into a brick wall: CLI harnesses
+love hiding the raw HTTP traffic behind friendly spinners and formatted TUI
+blocks.
+
+If an agent ignores a prompt constraint, mangles a tool call, or blows up its
+context window, you're left guessing. Did the harness inject a hidden system
+prompt? Did it truncate your messages? What did the model actually stream back
+before the harness parsed it?
+
+To see what is actually happening on the wire, I built
+[ai-agent-request-logger](https://github.com/integralist/ai-agent-request-logger).
+It is a local Go proxy on `127.0.0.1:8787` that sits between your agent and the
+model provider:
+
+```txt
+Your agent
+  -> local proxy on 127.0.0.1
+  -> your model provider over HTTPS
+  -> the response streams back to your agent
+```
+
+Run ai-agent-request-logger, pick your agent (Claude Code, Pi, Copilot CLI,
+OpenCode, Gemini CLI, or custom endpoints), and the wizard prints the launch
+command or config snippet. It forwards authentication headers unchanged and
+streams responses back immediately, so your normal login, usage limits, and
+billing still apply.
+
+For Claude Code, pointing traffic through the proxy is a one-liner:
+
+```bash
+ANTHROPIC_BASE_URL='http://localhost:8787' ENABLE_TOOL_SEARCH='true' claude
+```
+
+Every interaction gets saved to `.ai-agent-request-logger/logs/` (kept in
+`.gitignore`) with three files:
+
+- `.html`: a self-contained, styled browser view with system/light/dark modes,
+  numbered messages, linked tool definitions, and folded prompts and responses.
+  Common credential headers are masked automatically.
+- `.request.txt`: the exact raw request body bytes.
+- `.response.txt`: the exact raw response body bytes.
+
+Having a clean browser view of the exact JSON payload sent and received makes
+it trivial to spot prompt drift, malformed tool schemas, or unexpected harness
+injections without tearing your hair out.
+
+## 💰 Keeping Costs Sane
+
+Running every simple command through top-tier frontier models is slow and
+expensive. To keep that under control without relying on whatever a given harness
+ships with, I've built a combination of custom extensions, skills, and scripts to
+enforce strict financial and token discipline:
+
+- **Model Tiering**: Subagent models are chosen by what a miss would cost.
+  Mechanical work (searching files, bulk reads, formatting, drafting prose)
+  runs on the cheapest tier, building from a finished task list (next-task,
+  next-slice) uses a moderate tier, and judgment-heavy work (code and security
+  review, root-cause diagnosis, architecture, and grilling) stays on the session
+  model or better.
+
+- **[pi-subagents](https://github.com/Integralist/pi-subagents)**: Runs
+  isolated subagents in the same process. Each subagent gets its own context
+  window and tool allowlist, so a deep investigation costs the main session a
+  single summary line instead of ten thousand tokens.
+
+- **[pi-context-shake](https://github.com/Integralist/pi-context-shake)**:
+  Inspired by omp's `/shake`, this shakes bloated content (massive tool output,
+  images, verbose thinking) out of session history in place. It atomically
+  rewrites the session's `.jsonl` file and uses a context hook to keep the live
+  LLM payload trimmed, saving tokens and stopping annoying compaction loops
+  without losing the running session.
+
+- **[pi-auto-model](https://github.com/Integralist/pi-auto-model)**: Routes each
+  task tier to a configured model and reasoning effort, using task metadata
+  where available and a classifier otherwise. Simpler tasks drop down to cheaper
+  models and lower effort instead of burning frontier pricing on everything.
+
+- **Pi transcript notices**: Enabling `cacheMisses`, `cacheWarming`,
+  `compactionCosts`, and `reasoningDrops` under `notices` in
+  `.pi/agent/settings.json` surfaces cache churn, compaction spend, and dropped
+  reasoning inline in the transcript as they happen.
+
+- **Multi-provider defaults**: My `agent-skills` configs also spread work across
+  provider allowances, adding GitHub Copilot-backed Claude models alongside
+  Bedrock in `.pi/agent/settings.json` and pinning default models for Gemini and
+  Codex so sessions start on the right tier automatically.
+
+- **[llm-stats](https://github.com/Integralist/agent-skills/blob/main/.agents/skills/llm-stats/SKILL.md)**:
+  Evaluates which models and effort tiers give the best price-to-performance
+  trade-off by pulling Artificial Analysis benchmarks and plotting intelligence
+  against task cost across effort levels:
+
+  ![Artificial Analysis intelligence index vs average cost per task](/assets/img/llm-stats.png)
+
+- **[model-stats](https://github.com/Integralist/agent-skills/blob/main/.agents/skills/model-stats/SKILL.md)**:
+  Parses local logs across every harness I use (Claude Code, Pi, Codex,
+  OpenCode, Gemini CLI, Copilot CLI) and renders an interactive HTML dashboard
+  showing token consumption, spending, and reasoning effort by provider, model,
+  and project. When a harness doesn't log costs directly, it estimates them using
+  LiteLLM pricing data:
+
+  ![AI model usage dashboard generated by model-stats](/assets/img/model-stats.png)
+
+- **[skill-costs.mjs](https://github.com/Integralist/agent-skills/blob/93dac4e9ea6211ef1b7d5f809450866314687b9e/.claude/scripts/skill-costs.mjs)**:
+  Hooks into Claude Code's session-end logger to record per-skill invocation
+  counts and cost deltas in `~/.claude/skill-costs.jsonl`, making it easy to
+  see which skills actually earn their keep and which model-invocable skills sit
+  unused.
+
+- [**caveman**](https://github.com/Integralist/agent-skills/blob/6c2e03762eb5b759406b6e19f9cb0f188ee33852/archive/skills/caveman/SKILL.md) (archived):
+  An ultra-compressed communication mode (~75% token reduction) for rapid
+  back-and-forth debugging when full conversational prose just gets in the way.
+
+I also track daily spend directly in my terminal with an [`aicosts`](https://github.com/Integralist/dotfiles/blob/e7a53d642bc3ea56e9bcda5e8afeae33df83fe8a/.config/zsh/functions.zsh#L645-L866) script I wrote, giving me a quick breakdown of where tokens (and dollars) are actually going across models and harnesses:
+
+![AI model costs breakdown in the terminal](/assets/img/ai-costs.png)
+
+While `aicosts` is great for spotting model-level daily trends, I also wanted a
+single command for the bird's-eye view: month-to-date spend across all my
+harnesses, set against their respective company allowances. For that, I wrote
+the [`au`](https://github.com/Integralist/dotfiles/blob/e7a53d642bc3ea56e9bcda5e8afeae33df83fe8a/.config/zsh/functions.zsh#L917-L1253)
+function in my dotfiles (short for "AI usage"):
+
+![Month-to-date AI usage and quota breakdown in the terminal](/assets/img/ai-usage.png)
+
+`au` combines usage and quota reports from my harnesses and providers. It
+reconciles overlapping totals against their allowances and highlights today's
+spend in one dashboard (retrying transient `claude-usage` timeouts automatically).
+Both `aicosts` and `au` now stage only recent Gemini session logs into a
+temporary `GEMINI_DATA_DIR` instead of rescanning old history (cutting runs from
+nearly two minutes down to about 8 seconds), strip long Bedrock ARN prefixes,
+honour `CLICOLOR_FORCE`, and offer a `--compact` flag for that single-line
+Herdr status strip.
 
 ## 🏢 Team Adoption: When Others Vendor Your Workflows
 
@@ -943,64 +1204,6 @@ pipelines. Instead of every team reinventing how to interview a problem, write a
 functional spec, or break milestones into TDD tasks, they get a repeatable,
 battle-tested planning framework right inside their repo.
 
-## 🔍 Tight Feedback Loops with Crit and Hunk
-
-One of the biggest friction points with AI workflows is the review loop.
-Normally, you're either squinting at terminal diffs trying to explain in chat
-which line needs changing, or you're pushing half-baked branches up to GitHub
-just to use their pull request UI. Both options are clunky. Terminal diffs are
-annoying to comment on with precision, and pushing to GitHub drags remote
-latency and premature commits into what should be a fast local experiment.
-
-This is where [Crit](https://github.com/tomasz-tomczyk/crit) fits in. Crit is a
-lightweight, local review tool that runs in your browser. When an agent finishes
-drafting a plan, generating a spec, or writing a chunk of code, I run `crit` (or
-the agent triggers it via my `crit` skill). It opens an interactive review UI in
-the browser where I can see the full diff, highlight specific lines, leave
-inline comments, file-level notes, or general feedback, just like a GitHub PR
-review, but completely local.
-
-```bash
-crit                           # branch diff against main
-crit <plan-file>               # review an implementation plan or spec
-crit --pr <num|url>            # fetch and review a GitHub PR locally
-```
-
-The real beauty is how it closes the loop with the agent. Crit stores review
-feedback in a structured local JSON file. The agent reads that file, finds any
-unresolved comments, fixes the code or plan, and replies directly to each
-comment with what it changed. Once the edits are done, the agent re-runs `crit`
-to trigger the next review round.
-
-We can iterate through three or four review rounds locally in minutes, without
-pushing a single commit upstream. And when everything finally looks right, `crit push` can sync those local comments straight up to the GitHub PR review if
-needed. It keeps the human firmly in the driving seat without breaking the flow.
-
-I prefer a terminal experience over a browser UI though, so nowadays I tend to
-use [Hunk](https://www.hunk.dev/) instead. It gives me that same local review
-loop without ever leaving my terminal window.
-
-![Hunk](/assets/img/hunk.jpg)
-
-To wire it into my agent workflow, I built a
-[hunk](https://github.com/Integralist/agent-skills/blob/main/.agents/skills/hunk/SKILL.md)
-skill that drives a live
-`hunk diff` TUI session through `hunk session` CLI commands. I keep ownership of
-the interactive terminal window while the agent reloads it onto whatever I'm
-reviewing: uncommitted or staged changes, a branch diff, a specific commit, or a
-remote GitHub PR (for cross-repo PRs, it drops the unified diff into
-`.git/hunk-review-$SESSION_ID.patch` so concurrent sessions don't clobber each
-other and the working tree stays clean).
-
-When the agent reviews a changeset, it batch-applies inline notes, scrolls the
-TUI to the first stop, and highlights the exact character span I should look at.
-I can step through findings by replying `next` or `prev` in chat, or press `c`
-in Hunk to leave my own inline notes. Running `/hunk --comments` tells the agent
-to read my threads, answer questions, and propose diffs for any requested edits
-without touching repository files until I approve (passing `--address`
-authorises applying them, replying, and refreshing the view). When I'm done, `/hunk --done` clears the session notes, prunes any
-orphaned patch files, and restores the working-tree diff.
-
 ## 🧑‍🏫 Teaching with Slides
 
 Engineering isn't just churning out code. A good chunk of the job is explaining
@@ -1041,156 +1244,6 @@ Crucially, it tags the audience for each item (retro for public channel topics,
 prints a ranked terminal summary with the signal and a concrete proposal to
 bring, while keeping everything local: basic config on disk, messages in chat,
 DMs paraphrased, and credentials redacted on the fly.
-
-## 🌐 MCP & Wiring Up Context
-
-Agents are only as useful as the context you feed them. I use a handful of MCP
-servers to bridge the gap between local code and the tools I use every day:
-
-- **Google Workspace MCP**: Bundled locally in `mcp/google-workspace/` (an
-  unmodified build of upstream `gemini-cli-extensions/workspace`). Gives the
-  agent secure access to Calendar, Drive, Docs, Sheets, and Gmail via local
-  OAuth.
-- **Atlassian MCP**: Connects to Jira and Confluence using the modern MCP
-  Streamable HTTP transport via `mcp-remote` with `--transport http-only`.
-- **Language Servers (`gopls`)**: Supplies real-time compiler diagnostics and
-  symbol definitions directly to the agent.
-- **Context7**: Live documentation indexing and retrieval for up-to-date
-  third-party libraries.
-- **Slack MCP**: Searches public channels, team channels, and DMs to retrieve
-  conversations, decisions, and recurring friction for talking-points.
-
-> [!NOTE]
-> All sensitive endpoints and API keys are injected dynamically via 1Password
-> CLI templates (`.claude.json.tmpl`, `.copilot/mcp-config.json.tmpl`), ensuring
-> no secrets ever leak into version control.
-
-## 🕵️ Debugging Harnesses
-
-When you're writing custom extensions, designing skills, or debugging an agent
-that has gone off the rails, you quickly run into a brick wall: CLI harnesses
-love hiding the raw HTTP traffic behind friendly spinners and formatted TUI
-blocks.
-
-If an agent ignores a prompt constraint, mangles a tool call, or blows up its
-context window, you're left guessing. Did the harness inject a hidden system
-prompt? Did it truncate your messages? What did the model actually stream back
-before the harness parsed it?
-
-To see what is actually happening on the wire, I built
-[ai-agent-request-logger](https://github.com/integralist/ai-agent-request-logger).
-It is a local Go proxy on `127.0.0.1:8787` that sits between your agent and the
-model provider:
-
-```txt
-Your agent
-  -> local proxy on 127.0.0.1
-  -> your model provider over HTTPS
-  -> the response streams back to your agent
-```
-
-Run ai-agent-request-logger, pick your agent (Claude Code, Pi, Copilot CLI,
-OpenCode, Gemini CLI, or custom endpoints), and the wizard prints the launch
-command or config snippet. It forwards authentication headers unchanged and
-streams responses back immediately, so your normal login, usage limits, and
-billing still apply.
-
-For Claude Code, pointing traffic through the proxy is a one-liner:
-
-```bash
-ANTHROPIC_BASE_URL='http://localhost:8787' ENABLE_TOOL_SEARCH='true' claude
-```
-
-Every interaction gets saved to `.ai-agent-request-logger/logs/` (kept in
-`.gitignore`) with three files:
-
-- `.html`: a self-contained, styled browser view with system/light/dark modes,
-  numbered messages, linked tool definitions, and folded prompts and responses.
-  Common credential headers are masked automatically.
-- `.request.txt`: the exact raw request body bytes.
-- `.response.txt`: the exact raw response body bytes.
-
-Having a clean browser view of the exact JSON payload sent and received makes
-it trivial to spot prompt drift, malformed tool schemas, or unexpected harness
-injections without tearing your hair out.
-
-## 💰 Keeping Costs Sane
-
-Running every simple command through top-tier frontier models is slow and
-expensive. To keep that under control without relying on whatever a given harness
-ships with, I've built a combination of custom extensions, skills, and scripts to
-enforce strict financial and token discipline:
-
-- **Model Tiering**: Subagent models are chosen by what a miss would cost.
-  Mechanical work (searching files, bulk reads, formatting, drafting prose)
-  runs on the cheapest tier, building from a finished task list (next-task,
-  next-slice) uses a moderate tier, and judgment-heavy work (code and security
-  review, root-cause diagnosis, architecture, and grilling) stays on the session
-  model or better.
-
-- **[pi-subagents](https://github.com/Integralist/pi-subagents)**: Runs
-  isolated subagents in the same process. Each subagent gets its own context
-  window and tool allowlist, so a deep investigation costs the main session a
-  single summary line instead of ten thousand tokens.
-
-- **[pi-context-shake](https://github.com/Integralist/pi-context-shake)**:
-  Inspired by omp's `/shake`, this shakes bloated content (massive tool output,
-  images, verbose thinking) out of session history in place. It atomically
-  rewrites the session's `.jsonl` file and uses a context hook to keep the live
-  LLM payload trimmed, saving tokens and stopping annoying compaction loops
-  without losing the running session.
-
-- **[pi-auto-model](https://github.com/Integralist/pi-auto-model)**: Routes each
-  task tier to a configured model and reasoning effort, using task metadata
-  where available and a classifier otherwise. Simpler tasks drop down to cheaper
-  models and lower effort instead of burning frontier pricing on everything.
-
-- **Pi transcript notices**: Enabling `cacheMisses`, `cacheWarming`,
-  `compactionCosts`, and `reasoningDrops` under `notices` in
-  `.pi/agent/settings.json` surfaces cache churn, compaction spend, and dropped
-  reasoning inline in the transcript as they happen.
-
-- **[llm-stats](https://github.com/Integralist/agent-skills/blob/main/.agents/skills/llm-stats/SKILL.md)**:
-  Evaluates which models and effort tiers give the best price-to-performance
-  trade-off by pulling Artificial Analysis benchmarks and plotting intelligence
-  against task cost across effort levels:
-
-  ![Artificial Analysis intelligence index vs average cost per task](/assets/img/llm-stats.png)
-
-- **[model-stats](https://github.com/Integralist/agent-skills/blob/main/.agents/skills/model-stats/SKILL.md)**:
-  Parses local logs across every harness I use (Claude Code, Pi, Codex,
-  OpenCode, Gemini CLI, Copilot CLI) and renders an interactive HTML dashboard
-  showing token consumption, spending, and reasoning effort by provider, model,
-  and project. When a harness doesn't log costs directly, it estimates them using
-  LiteLLM pricing data:
-
-  ![AI model usage dashboard generated by model-stats](/assets/img/model-stats.png)
-
-- **[skill-costs.mjs](https://github.com/Integralist/agent-skills/blob/93dac4e9ea6211ef1b7d5f809450866314687b9e/.claude/scripts/skill-costs.mjs)**:
-  Hooks into Claude Code's session-end logger to record per-skill invocation
-  counts and cost deltas in `~/.claude/skill-costs.jsonl`, making it easy to
-  see which skills actually earn their keep and which model-invocable skills sit
-  unused.
-
-- [**caveman**](https://github.com/Integralist/agent-skills/blob/6c2e03762eb5b759406b6e19f9cb0f188ee33852/archive/skills/caveman/SKILL.md) (archived):
-  An ultra-compressed communication mode (~75% token reduction) for rapid
-  back-and-forth debugging when full conversational prose just gets in the way.
-
-I also track daily spend directly in my terminal with an [`aicosts`](https://github.com/Integralist/dotfiles/blob/a9ed55a106889b1c53120baace8049181093c82f/.config/zsh/functions.zsh#L640-L645) script I wrote, giving me a quick breakdown of where tokens (and dollars) are actually going across models:
-
-![AI model costs breakdown in the terminal](/assets/img/ai-costs.png)
-
-While `aicosts` is great for spotting model-level daily trends, I also wanted a
-single command for the bird's-eye view: month-to-date spend across all my
-harnesses, set against their respective company allowances. For that, I wrote
-the [`au`](https://github.com/Integralist/dotfiles/blob/ce6f7708aeff78052b4b7492599bffb642e3c472/.config/zsh/functions.zsh#L780-L1013)
-function in my dotfiles (short for "AI usage"):
-
-![Month-to-date AI usage and quota breakdown in the terminal](/assets/img/ai-usage.png)
-
-`au` combines usage and quota reports from my harnesses and providers. It
-reconciles overlapping totals against their allowances and highlights today's
-spend in one dashboard.
 
 ## 🎬 Examples in Action
 
