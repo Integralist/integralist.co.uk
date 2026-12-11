@@ -453,6 +453,13 @@ about, so it stays accurate as the system grows. The team can now see
 progress, gaps, and blockers at a glance instead of piecing them together by
 hand.
 
+If a box is marked "in progress", you can click it to see which pull request
+or ticket put it there. And "built" means the code is on the main branch,
+not necessarily deployed. The version below uses a fictional system and
+made-up numbers.
+
+[![Fictional progress dashboard showing component status across internal and customer workflows](/assets/img/public-project-dashboard.png)](/assets/img/public-project-dashboard.png)
+
 I treat agent workflows like any other software system: constantly testing,
 evolving, and cutting out friction. My daily setup includes adversarial design
 stress-testing (`grilling`), cross-model consensus, automated codebase pattern
