@@ -870,7 +870,7 @@ When the code is tested and clean, shipping is a deterministic, mechanical step.
 All of those CLI harnesses still need somewhere sensible to live on screen.
 Lately I've been using the [Herdr desktop app](https://herdr.dev/) as my
 workspace (installed from my `Brewfile` and wired into `make setup_herdr`
-during new-Mac bootstrap),
+during new-Mac bootstrap, both in my [dotfiles repo](https://github.com/Integralist/dotfiles)),
 which also gives agents a clean way to drive windows without guessing tmux
 incantations.
 
