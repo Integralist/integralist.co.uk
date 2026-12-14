@@ -873,6 +873,8 @@ my `Brewfile` and wired into `make setup_herdr` during new-Mac bootstrap),
 which also gives agents a clean way to drive windows without guessing tmux
 incantations.
 
+![Screenshot of my Herdr workspace](/assets/img/herdr-workspace.png)
+
 My [herdr-control](https://github.com/Integralist/agent-skills/blob/843a97fcb2ccb23638bdb85ffa659b479235f8fa/.agents/skills/herdr-control/SKILL.md)
 skill lets an agent open spaces, tabs, and splits with `herdr-app do` while
 routing background commands to `hc`. To keep the skill tiny (37 lines), it
