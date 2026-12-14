@@ -868,8 +868,9 @@ When the code is tested and clean, shipping is a deterministic, mechanical step.
 ## 🖥️ Running the Workspace with Herdr
 
 All of those CLI harnesses still need somewhere sensible to live on screen.
-Lately I've been using the Herdr desktop app as my workspace (installed from
-my `Brewfile` and wired into `make setup_herdr` during new-Mac bootstrap),
+Lately I've been using the [Herdr desktop app](https://herdr.dev/) as my
+workspace (installed from my `Brewfile` and wired into `make setup_herdr`
+during new-Mac bootstrap),
 which also gives agents a clean way to drive windows without guessing tmux
 incantations.
 
