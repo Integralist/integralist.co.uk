@@ -314,6 +314,18 @@ channels...
 	was appreciated (and missed!).</p>
 </details>
 
+<details class="testimonial">
+	<summary>Staff Software Engineer at Fastly</summary>
+	<p><i>You're my inspiration.</i></p>
+	<p><small>-- Staff Software Engineer at Fastly.</small></p>
+	<p class="review">We were having a longer chat about how to improve the quality of AI-generated communication. Both of us had run into plenty of PR descriptions that were pure AI slop, and it drove us mad. Regardless of how good the code is, a reviewer still needs to understand the motivation behind the change, so clear, concise PR descriptions and acceptance criteria really matter.</p>
+	<p class="review">The funny thing was we already took a very similar approach, we were just trying to converge on the exact wording (things like "Why/How" vs "Problem/Solution"). So I sent him this:</p>
+	<blockquote>
+		<p>To be honest "consistency" and "uniformity" isn't the goal. Clarity is the goal and I think the fact you're making things clearer is the real win regardless of whether you use the same structure or language as I do.</p>
+	</blockquote>
+	<p class="review">And that's what got the reply above 🙂</p>
+</details>
+
 <hr>
 
 ## 💡 Summary
