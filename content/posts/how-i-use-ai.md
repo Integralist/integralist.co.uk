@@ -551,6 +551,47 @@ criteria stay visible, and reviewers still read the detail. I've also kept spec
 and intent metadata in small tables, so status and authorship don't become
 another paragraph to decode.
 
+### Stress-testing tricky designs with state models and TLA+
+
+Gherkin scenarios are great for pinning down concrete examples you already have
+in mind, but they only test the paths you thought to write. Once a design has
+retries, timeouts, concurrent requests, or security-sensitive handoffs (like a
+revoked token racing an in-flight request, or a payment retry firing after a
+lost reply), the nasty bugs usually hide in an event ordering nobody pictured.
+
+To catch those before writing code, I use a two-tier check via
+[STATE-MODEL.md](https://github.com/Integralist/agent-skills/blob/2893134953bbfb9a80dc76d330ef4db9285a40cd/.agents/skills/shared/STATE-MODEL.md)
+(triggered from grill-with-docs, pdd, to-spec, to-plan, and
+systematic-debugging):
+
+1. **Tier 1 (Python, default):** For smaller state machines, the agent writes a
+   throwaway Python script using only the standard library to walk every
+   reachable state up to a cap. It flags broken rules and places where work can
+   get stuck, with zero extra dependencies.
+2. **Tier 2 (TLA+ and TLC):** When a design involves distributed actors,
+   dropped or reordered messages, crash recovery, or guarantees that something
+   must eventually finish, it escalates to
+   [tla-model](https://github.com/Integralist/agent-skills/blob/2893134953bbfb9a80dc76d330ef4db9285a40cd/.agents/skills/tla-model/SKILL.md).
+   TLA+ (Temporal Logic of Actions) is a language for describing how a system
+   moves from state to state without getting bogged down in code details. TLC
+   is its model checker: it explores the possible event orderings in a small,
+   bounded version of the model and hands back the exact sequence of steps that
+   broke a rule.
+
+The two pieces complement each other nicely. The model checker hunts down the
+weird failure path; I then turn that trace into a plain-English Gherkin
+scenario in the spec so the real code has to prove it handles the case.
+
+One practical wrinkle: TLC runs on Java, and I'd rather not force a local JDK
+onto everyone's machine. The skill checks for an existing repo setup first,
+then tries isolated Java through
+[mise](https://github.com/jdx/mise) or a disposable Docker container. If
+neither is available, it falls back to the Python check and flags what went
+unchecked instead of leaving unverified TLA+ files sitting around. Scratch
+models live in `/tmp/` and get binned by default, though the skill can persist
+them under `docs/models/` or `projects/<project>/models/` when a core protocol
+is worth re-checking in CI.
+
 ### Automating the handoff with execute-plan
 
 Until now, I've described a manual loop: run to-tasks for a slice, then start
